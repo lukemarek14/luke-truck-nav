@@ -4,14 +4,21 @@ on:
   schedule:
     - cron: "17 3 * * 1"   # každé pondělí ve 3:17 UTC
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["*.py", ".github/workflows/build.yml"]
 
 permissions:
   contents: write
 
+concurrency:
+  group: offline-data
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -19,8 +26,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Závislosti
-        run: pip install osmium
+        run: |
+          pip install osmium
+          curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+
+      # Pomocná data pro mapu (pobřeží, jezera, Natural Earth) – mění se zřídka, drží se v cache.
+      - uses: actions/cache@v4
+        with:
+          path: data/sources
+          key: planetiler-sources-${{ github.run_id }}
+          restore-keys: planetiler-sources-
 
       - name: Stažení OSM výřezu ČR (Geofabrik)
         run: |
@@ -32,6 +53,15 @@ jobs:
       - name: Balíček omezení a míst
         run: python build_osm.py work/cz.osm.pbf out/cz-osm.sqlite
 
+      - name: Mapa ČR (Planetiler → PMTiles)
+        run: |
+          java -Xmx10g -jar planetiler.jar --osm-path=work/cz.osm.pbf --output=out/cz-map.pmtiles \
+            --download --force --languages=cs,en --name="LUKE TRUCK NAV – mapa ČR"
+          ls -lh out
+
+      - name: Vzhled mapy (styly, písma, ikony)
+        run: python build_map_style.py out/map-style
+
       - name: Manifest
         run: python make_manifest.py out
 
@@ -39,11 +69,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="data-$(date -u +%Y-%m-%d)"
-          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" out/manifest.json out/*.gz \
+          TAG="data-$(date -u +%Y-%m-%d-%H%M)"
+          gh release create "$TAG" out/manifest.json out/*.gz out/*.pmtiles out/*.zip \
             --title "Offline data ČR $(date -u +%d.%m.%Y)" \
-            --notes "Automaticky sestaveno z OpenStreetMap (© přispěvatelé OpenStreetMap, ODbL)." \
+            --notes "Automaticky sestaveno. Data © přispěvatelé OpenStreetMap (ODbL), mapové schéma © OpenMapTiles." \
             --latest
           # Starší vydání (nechá poslední 3).
           gh release list --limit 50 --json tagName --jq '.[].tagName' | grep '^data-' | tail -n +4 | \

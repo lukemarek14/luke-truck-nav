@@ -1,0 +1,50 @@
+name: Offline data ČR
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # každé pondělí ve 3:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Závislosti
+        run: pip install osmium
+
+      - name: Stažení OSM výřezu ČR (Geofabrik)
+        run: |
+          mkdir -p work out
+          curl -sSfL -A "LukeTruckNav-databuild (GitHub Actions)" -o work/cz.osm.pbf \
+            https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+          ls -lh work
+
+      - name: Balíček omezení a míst
+        run: python build_osm.py work/cz.osm.pbf out/cz-osm.sqlite
+
+      - name: Manifest
+        run: python make_manifest.py out
+
+      - name: Zveřejnění (release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="data-$(date -u +%Y-%m-%d)"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/manifest.json out/*.gz \
+            --title "Offline data ČR $(date -u +%d.%m.%Y)" \
+            --notes "Automaticky sestaveno z OpenStreetMap (© přispěvatelé OpenStreetMap, ODbL)." \
+            --latest
+          # Starší vydání (nechá poslední 3).
+          gh release list --limit 50 --json tagName --jq '.[].tagName' | grep '^data-' | tail -n +4 | \
+            xargs -r -I{} gh release delete {} --yes --cleanup-tag

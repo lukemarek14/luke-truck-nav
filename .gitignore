@@ -1,0 +1,4 @@
+work/
+out/
+*.pbf
+__pycache__/

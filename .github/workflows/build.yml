@@ -4,9 +4,10 @@ on:
   schedule:
     - cron: "17 3 * * 1"   # každé pondělí ve 3:17 UTC
   workflow_dispatch: {}
+  # Po změně skriptů jednou sestavit (jinak jen v pondělí – každé sestavení = nová aktualizace v telefonech).
   push:
     branches: [main]
-    paths: ["*.py", ".github/workflows/build.yml"]
+    paths: ["*.py"]
 
 permissions:
   contents: write

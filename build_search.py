@@ -107,6 +107,10 @@ POI_LABELS = [
     ("highway", "rest_area", "Odpočívka"), ("shop", "truck", "Servis nákladních vozidel"),
     ("shop", "truck_repair", "Servis nákladních vozidel"), ("amenity", "weighbridge", "Váha"),
     ("building", "warehouse", "Sklad"), ("landuse", "industrial", "Průmyslový areál"), ("industrial", None, "Průmysl"),
+    # Pojmenované budovy (často jediný záznam firmy v OSM, např. „Cihelna Wienerberger“ z RÚIAN).
+    ("building", "industrial", "Průmyslová budova"), ("building", "manufacture", "Výrobní budova"),
+    ("building", "commercial", "Komerční budova"), ("building", "retail", "Obchod"), ("building", "office", "Kancelářská budova"),
+    ("landuse", "commercial", "Komerční areál"), ("landuse", "retail", "Obchodní areál"),
     ("man_made", "works", "Závod"), ("office", None, "Firma"), ("craft", None, "Řemeslo"), ("shop", "car_repair", "Autoservis"),
     ("shop", "supermarket", "Supermarket"), ("shop", "mall", "Obchodní centrum"), ("shop", None, "Obchod"),
     ("amenity", "restaurant", "Restaurace"), ("amenity", "fast_food", "Rychlé občerstvení"), ("amenity", "cafe", "Kavárna"),

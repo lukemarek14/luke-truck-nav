@@ -6,6 +6,7 @@ Použití:  python make_manifest.py out/
 Vstup (co existuje, to se zabalí):
   out/cz-osm.sqlite     → cz-osm.sqlite.gz   (gzip)
   out/cz-map.pmtiles    → cz-map.pmtiles     (bez komprese – dlaždice už komprimované jsou)
+  out/cz-search.sqlite  → cz-search.sqlite.gz (gzip)
   out/map-style/        → cz-map-style.zip   (styly, písma, ikony)
 Výstup: out/manifest.json
 """
@@ -23,6 +24,7 @@ import zipfile
 PACKAGES = [
     ("osm", "cz-osm.sqlite", "cz-osm.sqlite.gz", "gzip", "Omezení pro kamiony a místa (OSM)"),
     ("map", "cz-map.pmtiles", "cz-map.pmtiles", "none", "Mapa ČR"),
+    ("search", "cz-search.sqlite", "cz-search.sqlite.gz", "gzip", "Vyhledávání adres a míst"),
     ("mapstyle", "map-style", "cz-map-style.zip", "zip", "Vzhled mapy (písma, ikony)"),
 ]
 
@@ -84,7 +86,7 @@ def main(out):
         "format": 1,
         "region": "CZ",
         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "attribution": "© přispěvatelé OpenStreetMap (ODbL), © OpenMapTiles",
+        "attribution": "© přispěvatelé OpenStreetMap (ODbL), © OpenMapTiles, adresy © ČÚZK (RÚIAN, CC BY 4.0)",
         "packages": pkgs,
     }
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:

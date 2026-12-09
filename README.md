@@ -13,9 +13,12 @@ https://github.com/lukemarek14/luke-truck-nav/releases/latest/download/manifest.
 | Soubor | Obsah |
 |---|---|
 | `manifest.json` | seznam balíčků, velikosti, SHA-256, verze dat |
+| `cz-map.pmtiles` | mapa ČR (Planetiler, schéma OpenMapTiles) |
+| `cz-map-style.zip` | vzhled mapy: styly den/noc (české popisky), písma, ikony |
+| `cz-search.sqlite.gz` | vyhledávání: adresy a ulice (RÚIAN, ČÚZK), obce, firmy a místa (OSM) |
 | `cz-osm.sqlite.gz` | omezení pro kamiony (výška, šířka, délka, hmotnost, náprava, zákazy) a místa (nafta, parkování, odpočívky, servisy, váhy) |
 
-Připravují se: mapa ČR (PMTiles), vyhledávání adres (RÚIAN), offline trasy (Valhalla).
+Připravuje se: offline trasy (Valhalla).
 
 ## Ruční spuštění
 
@@ -32,4 +35,5 @@ python make_manifest.py out
 ## Licence dat
 
 Data © přispěvatelé OpenStreetMap, licence [ODbL 1.0](https://opendatacommons.org/licenses/odbl/).
+Adresy © ČÚZK (RÚIAN), licence CC BY 4.0. Mapové schéma © OpenMapTiles.
 Odvozená databáze je šířena pod stejnou licencí.

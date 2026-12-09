@@ -34,7 +34,7 @@ jobs:
 
       - name: Závislosti
         run: |
-          pip install osmium
+          pip install osmium pyproj
           curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
 
       # Pomocná data pro mapu (pobřeží, jezera, Natural Earth) – mění se zřídka, drží se v cache.
@@ -51,8 +51,22 @@ jobs:
             https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
           ls -lh work
 
+      - name: Stažení adres RÚIAN (ČÚZK, poslední měsíční export)
+        run: |
+          # Export k poslednímu dni měsíce – zkusit poslední dva měsíce.
+          for back in 0 1 2; do
+            D=$(date -u -d "$(date -u +%Y-%m-01) -${back} month -1 day" +%Y%m%d)
+            if curl -sSfL -A "LukeTruckNav-databuild (GitHub Actions)" -o "work/${D}_OB_ADR_csv.zip"                  "https://vdp.cuzk.gov.cz/vymenny_format/csv/${D}_OB_ADR_csv.zip"; then
+              echo "RÚIAN k $D"; echo "RUIAN_ZIP=work/${D}_OB_ADR_csv.zip" >> "$GITHUB_ENV"; break
+            fi
+          done
+          test -n "$(ls work/*_OB_ADR_csv.zip 2>/dev/null)"
+
       - name: Balíček omezení a míst
         run: python build_osm.py work/cz.osm.pbf out/cz-osm.sqlite
+
+      - name: Vyhledávání (RÚIAN + OSM)
+        run: python build_search.py "$RUIAN_ZIP" work/cz.osm.pbf out/cz-search.sqlite
 
       - name: Mapa ČR (Planetiler → PMTiles)
         run: |

@@ -38,7 +38,7 @@ jobs:
           curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
 
       # Pomocná data pro mapu (pobřeží, jezera, Natural Earth) – mění se zřídka, drží se v cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: data/sources
           key: planetiler-sources-${{ github.run_id }}

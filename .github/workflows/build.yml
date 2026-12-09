@@ -72,17 +72,17 @@ jobs:
         run: |
           mkdir -p work/valhalla
           cp work/cz.osm.pbf work/valhalla/
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/data -v "$PWD/work/valhalla:/data" -w /data             ghcr.io/valhalla/valhalla:3.9.2 bash -ec '
-              valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/cz-routing.tar                 --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/data -v "$PWD/work/valhalla:/data" -w /data \
+            ghcr.io/valhalla/valhalla:3.9.2 bash -ec '
+              valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/cz-routing.tar \
+                --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
               valhalla_build_timezones > tz.sqlite
               valhalla_build_admins -c valhalla.json cz.osm.pbf
               valhalla_build_tiles -c valhalla.json cz.osm.pbf
               valhalla_build_extract -c valhalla.json -v --overwrite
             ' > work/valhalla.log 2>&1 || {
-              echo "::error title=Valhalla::$(grep -iE 'error|exception|usage|denied' work/valhalla.log | tail -n 15 | tr '
-' ' ' | cut -c1-3000)"
-              echo "::error title=Valhalla-konec::$(tail -n 12 work/valhalla.log | tr '
-' ' ' | cut -c1-3000)"
+              echo "::error title=Valhalla::$(grep -iE 'error|exception|usage|denied' work/valhalla.log | tail -n 15 | tr '\n' ' ' | cut -c1-3000)"
+              echo "::error title=Valhalla-konec::$(tail -n 12 work/valhalla.log | tr '\n' ' ' | cut -c1-3000)"
               exit 1
             }
           tail -n 5 work/valhalla.log

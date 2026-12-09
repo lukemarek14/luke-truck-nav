@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Zabalí hotové balíčky a zapíše manifest.json, podle kterého aplikace pozná novou verzi.
+Zabalí hotové balíčky (mapa, omezení, vyhledávání, trasy) a zapíše manifest.json, podle kterého aplikace pozná novou verzi.
 
 Použití:  python make_manifest.py out/
 Vstup (co existuje, to se zabalí):

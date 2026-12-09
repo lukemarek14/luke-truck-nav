@@ -7,6 +7,7 @@ Vstup (co existuje, to se zabalí):
   out/cz-osm.sqlite     → cz-osm.sqlite.gz   (gzip)
   out/cz-map.pmtiles    → cz-map.pmtiles     (bez komprese – dlaždice už komprimované jsou)
   out/cz-search.sqlite  → cz-search.sqlite.gz (gzip)
+  out/cz-routing.tar    → cz-routing.tar.gz  (gzip; dlaždice Valhalla, v telefonu se čtou přímo z taru)
   out/map-style/        → cz-map-style.zip   (styly, písma, ikony)
 Výstup: out/manifest.json
 """
@@ -25,6 +26,7 @@ PACKAGES = [
     ("osm", "cz-osm.sqlite", "cz-osm.sqlite.gz", "gzip", "Omezení pro kamiony a místa (OSM)"),
     ("map", "cz-map.pmtiles", "cz-map.pmtiles", "none", "Mapa ČR"),
     ("search", "cz-search.sqlite", "cz-search.sqlite.gz", "gzip", "Vyhledávání adres a míst"),
+    ("routing", "cz-routing.tar", "cz-routing.tar.gz", "gzip", "Výpočet tras (Valhalla 3.9)"),
     ("mapstyle", "map-style", "cz-map-style.zip", "zip", "Vzhled mapy (písma, ikony)"),
 ]
 
@@ -58,7 +60,7 @@ def main(out):
             print(f"přeskakuji {pid}: {src} neexistuje")
             continue
         if comp == "gzip":
-            with open(src, "rb") as fi, gzip.open(dst, "wb", compresslevel=9) as fo:
+            with open(src, "rb") as fi, gzip.open(dst, "wb", compresslevel=6) as fo:
                 shutil.copyfileobj(fi, fo, 1 << 20)
             unpacked_size = os.path.getsize(src)
         elif comp == "zip":

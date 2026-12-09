@@ -68,6 +68,28 @@ jobs:
       - name: Vyhledávání (RÚIAN + OSM)
         run: python build_search.py "$RUIAN_ZIP" work/cz.osm.pbf out/cz-search.sqlite
 
+      - name: Trasy ČR (Valhalla 3.9.2 – stejná verze jako knihovna valhalla-mobile v aplikaci)
+        run: |
+          mkdir -p work/valhalla
+          cp work/cz.osm.pbf work/valhalla/
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/data -v "$PWD/work/valhalla:/data" -w /data             ghcr.io/valhalla/valhalla:3.9.2 bash -ec '
+              valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/cz-routing.tar                 --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
+              valhalla_build_timezones > tz.sqlite
+              valhalla_build_admins -c valhalla.json cz.osm.pbf
+              valhalla_build_tiles -c valhalla.json cz.osm.pbf
+              valhalla_build_extract -c valhalla.json -v --overwrite
+            ' > work/valhalla.log 2>&1 || {
+              echo "::error title=Valhalla::$(grep -iE 'error|exception|usage|denied' work/valhalla.log | tail -n 15 | tr '
+' ' ' | cut -c1-3000)"
+              echo "::error title=Valhalla-konec::$(tail -n 12 work/valhalla.log | tr '
+' ' ' | cut -c1-3000)"
+              exit 1
+            }
+          tail -n 5 work/valhalla.log
+          mv work/valhalla/cz-routing.tar out/
+          rm -rf work/valhalla
+          ls -lh out
+
       - name: Mapa ČR (Planetiler → PMTiles)
         run: |
           set -o pipefail
@@ -93,7 +115,7 @@ jobs:
           TAG="data-$(date -u +%Y-%m-%d-%H%M)"
           gh release create "$TAG" out/manifest.json out/*.gz out/*.pmtiles out/*.zip \
             --title "Offline data ČR $(date -u +%d.%m.%Y)" \
-            --notes "Automaticky sestaveno. Data © přispěvatelé OpenStreetMap (ODbL), mapové schéma © OpenMapTiles." \
+            --notes "Automaticky sestaveno. Data © přispěvatelé OpenStreetMap (ODbL), mapové schéma © OpenMapTiles, adresy © ČÚZK (RÚIAN, CC BY 4.0), trasy: Valhalla." \
             --latest
           # Starší vydání (nechá poslední 3).
           gh release list --limit 50 --json tagName --jq '.[].tagName' | grep '^data-' | tail -n +4 | \

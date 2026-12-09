@@ -2,12 +2,13 @@
 """
 Offline styly mapy (den/noc) + písma + ikony pro balíček mapy ČR.
 
-Použití:  python build_map_style.py out/map-style
+Použití:  python build_map_style.py out/map-style [složka-pro-online-styly]
 Výstup:   out/map-style/{styles/day.json, styles/night.json, fonts/…, sprites/…}
+          (volitelně) online styly day.json/night.json pro aplikaci (assets) – dlaždice z OpenFreeMap
 
-Styly vycházejí z OpenFreeMap (liberty = den, dark = noc; schéma OpenMapTiles), dlaždice místo
-z internetu čtou ze souboru cz-map.pmtiles v telefonu. Aplikace při načtení nahradí {LTN_DIR}
-skutečnou cestou ke staženým datům.
+Styl vychází z OpenFreeMap Liberty (schéma OpenMapTiles): popisky česky, noční varianta je
+přebarvená denní mapa (night_style.py) – stejné detaily ve dne i v noci. Offline varianta čte
+dlaždice ze souboru cz-map.pmtiles v telefonu; aplikace nahradí {LTN_DIR} cestou k datům.
 """
 import json
 import os
@@ -16,8 +17,10 @@ import sys
 import time
 import urllib.request
 
+import night_style
+
 UA = {"User-Agent": "LukeTruckNav-databuild (weekly offline package build)"}
-STYLES = {"day": "https://tiles.openfreemap.org/styles/liberty", "night": "https://tiles.openfreemap.org/styles/dark"}
+BASE_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 # Rozsahy znaků pro češtinu a okolní jazyky: Latin, Latin Extended A/B, IPA…, Latin Extended Additional, interpunkce.
 GLYPH_RANGES = [(s, s + 255) for s in range(0, 8448, 256)]
 PLACEHOLDER = "{LTN_DIR}"
@@ -50,6 +53,24 @@ def rename_fonts(node, mapping):
     return node
 
 
+CZ_LABEL = ["coalesce", ["get", "name:cs"], ["get", "name"]]
+
+
+def czech_labels(node):
+    """Popisky „name_en / name:latin“ → český název (name:cs), jinak místní (name)."""
+    if isinstance(node, list):
+        if node and node[0] == "case" and "name:nonlatin" in json.dumps(node):
+            return CZ_LABEL
+        if node[:2] == ["coalesce", ["get", "name_en"]] or node == ["coalesce", ["get", "name_en"], ["get", "name"]]:
+            return CZ_LABEL
+        return [czech_labels(x) for x in node]
+    if isinstance(node, dict):
+        return {k: czech_labels(v) for k, v in node.items()}
+    if node in ("{name_en}", "{name:latin}", "{name}"):
+        return CZ_LABEL
+    return node
+
+
 def fonts_in(style):
     out = set()
 
@@ -65,15 +86,23 @@ def fonts_in(style):
     return out
 
 
-def main(out):
+def main(out, online_out=None):
     os.makedirs(os.path.join(out, "styles"), exist_ok=True)
-    fonts, sprites = set(), set()
-    styles = {}
-    for key, url in STYLES.items():
-        s = json.loads(get(url))
-        fonts |= fonts_in(s)
-        sprites.add(s["sprite"])
-        styles[key] = s
+    base = json.loads(get(BASE_STYLE))
+    for layer in base["layers"]:
+        if "text-field" in layer.get("layout", {}):
+            layer["layout"]["text-field"] = czech_labels(layer["layout"]["text-field"])
+    styles = {"day": base, "night": night_style.make_night(base)}
+    fonts = fonts_in(base)
+    sprites = {base["sprite"]}
+
+    # Online varianty (dlaždice, písma i ikony z OpenFreeMap) – přibalí se do aplikace.
+    if online_out:
+        os.makedirs(online_out, exist_ok=True)
+        for key, s in styles.items():
+            with open(os.path.join(online_out, f"{key}.json"), "w", encoding="utf-8") as f:
+                json.dump(s, f, ensure_ascii=False, separators=(",", ":"))
+    styles = {k: json.loads(json.dumps(v)) for k, v in styles.items()}
 
     mapping = {f: font_dir(f) for f in fonts}
     for key, s in styles.items():
@@ -119,6 +148,6 @@ def main(out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

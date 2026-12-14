@@ -16,6 +16,10 @@ concurrency:
   group: offline-data
   cancel-in-progress: true
 
+env:
+  # Výpadek nebo zaseknutí spojení: zkusit znovu a navázat, kde se skončilo (pod 100 kB/s po minutu = zaseknuté).
+  STAHUJ: --retry 5 --retry-delay 30 --retry-connrefused -C - --speed-limit 100000 --speed-time 60
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,7 +39,7 @@ jobs:
       - name: Závislosti
         run: |
           pip install osmium pyproj
-          curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          curl -sSfL $STAHUJ -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
 
       # Pomocná data pro mapu (pobřeží, jezera, Natural Earth) – mění se zřídka, drží se v cache.
       - uses: actions/cache@v6
@@ -47,7 +51,7 @@ jobs:
       - name: Stažení OSM výřezu ČR (Geofabrik)
         run: |
           mkdir -p work out
-          curl -sSfL -A "LukeTruckNav-databuild (GitHub Actions)" -o work/cz.osm.pbf \
+          curl -sSfL $STAHUJ --retry-all-errors -A "LukeTruckNav-databuild (GitHub Actions)" -o work/cz.osm.pbf \
             https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
           ls -lh work
 
@@ -56,9 +60,11 @@ jobs:
           # Export k poslednímu dni měsíce – zkusit poslední dva měsíce.
           for back in 0 1 2; do
             D=$(date -u -d "$(date -u +%Y-%m-01) -${back} month -1 day" +%Y%m%d)
-            if curl -sSfL -A "LukeTruckNav-databuild (GitHub Actions)" -o "work/${D}_OB_ADR_csv.zip"                  "https://vdp.cuzk.gov.cz/vymenny_format/csv/${D}_OB_ADR_csv.zip"; then
+            # Bez --retry-all-errors: chybějící export (404) se nemá zkoušet znovu, jen se přejde na starší měsíc.
+            if curl -sSfL $STAHUJ -A "LukeTruckNav-databuild (GitHub Actions)" -o "work/${D}_OB_ADR_csv.zip"                  "https://vdp.cuzk.gov.cz/vymenny_format/csv/${D}_OB_ADR_csv.zip"; then
               echo "RÚIAN k $D"; echo "RUIAN_ZIP=work/${D}_OB_ADR_csv.zip" >> "$GITHUB_ENV"; break
             fi
+            rm -f "work/${D}_OB_ADR_csv.zip"   # nedokončený soubor by oklamal kontrolu níže
           done
           test -n "$(ls work/*_OB_ADR_csv.zip 2>/dev/null)"
 
